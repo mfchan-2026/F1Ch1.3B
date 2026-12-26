@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+    <meta charset="UTF-8">
+    <!-- 針對 iPad 和移動設備進行最佳化，防止使用者意外縮放畫面 -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>3、6和9的整除性 - 互動遊戲</title>
+    
+    <!-- 載入 Tailwind CSS 以進行快速且響應式的樣式設計 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- 載入 React 和 ReactDOM (使用 UMD 版本適合單一檔案) -->
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+    
+    <!-- 載入 Babel 以在瀏覽器中編譯 JSX -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+    <!-- 載入 FontAwesome 以使用圖標 -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <!-- 設置字體與自定義動畫樣式 -->
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+HK:wght@400;700;900&display=swap');
+        
+        body {
+            font-family: 'Noto Sans HK', sans-serif;
+            background-color: #f0fdfa; /* Tailwind teal-50 */
+            /* 針對 iPad 觸控螢幕優化：禁止文字選取、防止懸停殘留與預設觸控動作 */
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: manipulation;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* 簡單的彈跳動畫 */
+        @keyframes bounce-in {
+            0% { transform: scale(0.8); opacity: 0; }
+            60% { transform: scale(1.05); opacity: 1; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .animate-bounce-in {
+            animation: bounce-in 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+
+        /* 漸顯動畫 */
+        @keyframes fade-in {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-fade-in {
+            animation: fade-in 0.3s ease-out forwards;
+        }
+        
+        /* 隱藏滾動條 */
+        ::-webkit-scrollbar {
+            display: none;
+        }
+    </style>
+</head>
+<body class="w-screen h-screen overflow-hidden text-gray-800">
+    <div id="root" class="w-full h-full"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+
+        // 3, 6, 9 的整除性規則說明
+        const rules = {
+            3: "各數位數字之和（例如 3+4+5=12）能被 3 整除的自然數，都可以被 3 整除。",
+            6: "同時被 2 整除（個位是 0, 2, 4, 6, 8 的偶數）且被 3 整除（各數位數字之和能被 3 整除）的自然數，才可以被 6 整除。",
+            9: "各數位數字之和（例如 7+2+9=18）能被 9 整除的自然數，都可以被 9 整除。"
+        };
+
+        const divisors = [3, 6, 9];
+
+        // 隨機整數生成器 (包含 min 和 max)
+        const randomInt = (min, max) => Math.floor(Math.random() * (max - min + 1)) + min;
+
+        // 計算個數位之和
+        const digitSum = (num) => String(num).split('').reduce((sum, d) => sum + parseInt(d, 10), 0);
+
+        const generateQuestions = () => {
+            const qs = [];
+            for (let i = 0; i < 10; i++) {
+                let div = divisors[Math.floor(Math.random() * divisors.length)];
+                
+                if (i >= 0 && i <= 2) {
+                    // 難度 1 (題 1-3)：是非題，數字不大於 999
+                    let isCorrect = Math.random() > 0.5;
+                    let num;
+                    if (isCorrect) {
+                        num = randomInt(1, Math.floor(999 / div)) * div;
+                    } else {
+                        do {
+                            num = randomInt(10, 999);
+                        } while (num % div === 0);
+                    }
+                    qs.push({
+                        id: i,
+                        type: 'tf',
+                        text: `${num} 是否可以被 ${div} 整除？`,
+                        options: ['可以', '不可以'],
+                        correctAnswer: isCorrect ? '可以' : '不可以',
+                        rule: rules[div],
+                        div: div
+                    });
+                } else if (i >= 3 && i <= 6) {
+                    // 難度 2 (題 4-7)：多項選擇題，數字不大於 999
+                    let correctNum = randomInt(1, Math.floor(999 / div)) * div;
+                    let options = [correctNum];
+                    while (options.length < 4) {
+                        let wrongNum = randomInt(10, 999);
+                        if (!options.includes(wrongNum) && wrongNum % div !== 0) {
+                            options.push(wrongNum);
+                        }
+                    }
+                    options.sort(() => Math.random() - 0.5); // 打亂順序
+                    qs.push({
+                        id: i,
+                        type: 'mc',
+                        text: `下列哪一個數可以被 ${div} 整除？`,
+                        options: options.map(String),
+                        correctAnswer: String(correctNum),
+                        rule: rules[div],
+                        div: div
+                    });
+                } else {
+                    // 難度 3 (題 8-10)：尋找遺失數字 (組成最大三位數，前兩位固定)
+                    let prefix = randomInt(10, 99); // 前兩位數字，確保組成三位數
+                    let correctDigits = [];
+                    
+                    // 找出所有可以讓它被 div 整除的個位數字
+                    for(let d = 0; d <= 9; d++) {
+                        if (parseInt(`${prefix}${d}`, 10) % div === 0) {
+                            correctDigits.push(d);
+                        }
+                    }
+                    
+                    // 隨機選一個正確答案數字
+                    let correctDigit = correctDigits[Math.floor(Math.random() * correctDigits.length)];
+                    let options = [correctDigit];
+                    
+                    while(options.length < 4) {
+                        let r = randomInt(0, 9);
+                        if (!correctDigits.includes(r) && !options.includes(r)) {
+                            options.push(r);
+                        }
+                    }
+                    options.sort(() => Math.random() - 0.5);
+                    qs.push({
+                        id: i,
+                        type: 'missing',
+                        text: `考慮三位數 ${prefix}[？]，[？] 填入下列哪個數字，可使該數被 ${div} 整除？`,
+                        options: options.map(String),
+                        correctAnswer: String(correctDigit),
+                        rule: rules[div],
+                        div: div
+                    });
+                }
+            }
+            return qs;
+        };
+
+        const StartScreen = ({ onStart }) => (
+            <div className="flex flex-col items-center justify-center h-full space-y-8 px-6 text-center animate-fade-in">
+                <div className="bg-white p-8 rounded-3xl shadow-xl border-4 border-teal-400 max-w-lg w-full">
+                    <div className="flex justify-center mb-4">
+                        <div className="bg-teal-100 p-4 rounded-full text-teal-600 text-5xl">
+                            <i className="fa-solid fa-calculator"></i>
+                        </div>
+                    </div>
+                    <h1 className="text-4xl md:text-5xl font-black text-teal-600 mb-4 tracking-wider">
+                        3、6和9的整除性
+                    </h1>
+                    <p className="text-gray-600 text-lg md:text-xl mb-4 font-medium">
+                        挑戰 10 條題目，學習 3、6、9 的整除規律！
+                    </p>
+                    <div className="bg-teal-50 rounded-xl p-4 mb-8 text-left text-teal-800 font-bold space-y-2">
+                        <p><i className="fa-solid fa-circle-check text-green-500 mr-2"></i>答對：加 20 分</p>
+                        <p><i className="fa-solid fa-circle-xmark text-red-500 mr-2"></i>答錯：扣 10 分</p>
+                        <p><i className="fa-solid fa-circle-right text-gray-500 mr-2"></i>棄權：不扣分</p>
+                    </div>
+                    <button 
+                        onClick={onStart}
+                        className="w-full bg-teal-500 active:bg-teal-600 text-white font-bold py-5 px-8 rounded-2xl text-2xl shadow-lg transform transition active:scale-95"
+                    >
+                        開始挑戰 <i className="fa-solid fa-play ml-2"></i>
+                    </button>
+                </div>
+            </div>
+        );
+
+        const FeedbackModal = ({ answerState, correctAnswer, rule, onNext }) => {
+            let icon, title, titleColor, bgColor, iconColor;
+            
+            if (answerState === 'correct') {
+                icon = "fa-check";
+                title = "答對了！ (+20分)";
+                titleColor = "text-green-600";
+                bgColor = "bg-green-100";
+                iconColor = "text-green-500";
+            } else if (answerState === 'wrong') {
+                icon = "fa-xmark";
+                title = "答錯了！ (-10分)";
+                titleColor = "text-red-600";
+                bgColor = "bg-red-100";
+                iconColor = "text-red-500";
+            } else {
+                icon = "fa-forward";
+                title = "已棄權 (不扣分)";
+                titleColor = "text-gray-600";
+                bgColor = "bg-gray-200";
+                iconColor = "text-gray-600";
+            }
+
+            return (
+                <div className="absolute inset-0 bg-black/60 flex items-center justify-center p-4 z-50">
+                    <div className="bg-white rounded-3xl p-8 max-w-xl w-full shadow-2xl animate-bounce-in flex flex-col items-center text-center">
+                        <div className={`w-24 h-24 ${bgColor} ${iconColor} rounded-full flex items-center justify-center text-5xl mb-4 shadow-inner`}>
+                            <i className={`fa-solid ${icon}`}></i>
+                        </div>
+                        
+                        <h2 className={`text-3xl font-black mb-2 ${titleColor}`}>
+                            {title}
+                        </h2>
+                        
+                        {answerState !== 'correct' && (
+                            <p className="text-xl text-gray-700 mb-6 font-bold bg-gray-100 py-2 px-4 rounded-xl w-full">
+                                正確答案：{correctAnswer}
+                            </p>
+                        )}
+
+                        <div className="bg-blue-50 border-l-4 border-blue-400 p-4 rounded-r-lg w-full text-left mb-8 shadow-sm">
+                            <h3 className="text-blue-800 font-bold mb-1 flex items-center">
+                                <i className="fa-solid fa-lightbulb mr-2"></i> 整除性規則重溫：
+                            </h3>
+                            <p className="text-blue-900 text-lg leading-relaxed">{rule}</p>
+                        </div>
+
+                        <button 
+                            onClick={onNext}
+                            className="w-full bg-teal-500 active:bg-teal-600 text-white font-bold py-4 px-8 rounded-2xl text-xl shadow-md transform transition active:scale-95"
+                        >
+                            下一題 <i className="fa-solid fa-arrow-right ml-2"></i>
+                        </button>
+                    </div>
+                </div>
+            );
+        };
+
+        const GameScreen = ({ questions, onEndGame }) => {
+            const [currentIndex, setCurrentIndex] = useState(0);
+            const [score, setScore] = useState(0);
+            const [showFeedback, setShowFeedback] = useState(false);
+            const [lastAnswerState, setLastAnswerState] = useState('correct'); // 'correct', 'wrong', 'skip'
+
+            const q = questions[currentIndex];
+            const progress = ((currentIndex) / questions.length) * 100;
+
+            const handleOptionClick = (selectedOpt) => {
+                const isCorrect = selectedOpt === q.correctAnswer;
+                if (isCorrect) {
+                    setLastAnswerState('correct');
+                    setScore(prev => prev + 20);
+                } else {
+                    setLastAnswerState('wrong');
+                    setScore(prev => prev - 10);
+                }
+                setShowFeedback(true);
+            };
+
+            const handleSkip = () => {
+                setLastAnswerState('skip');
+                setShowFeedback(true);
+            };
+
+            const handleNext = () => {
+                setShowFeedback(false);
+                if (currentIndex + 1 < questions.length) {
+                    setCurrentIndex(prev => prev + 1);
+                } else {
+                    onEndGame(score);
+                }
+            };
+
+            return (
+                <div className="flex flex-col h-full bg-gray-50 relative">
+                    {/* 進度條與計分板 */}
+                    <div className="bg-white shadow-sm p-4 flex justify-between items-center px-6 md:px-12">
+                        <div className="flex-1 mr-4">
+                            <div className="flex justify-between text-sm font-bold text-gray-500 mb-1">
+                                <span>難度 {currentIndex < 3 ? '1' : (currentIndex < 7 ? '2' : '3')} (第 {currentIndex + 1} / 10 題)</span>
+                            </div>
+                            <div className="w-full bg-gray-200 rounded-full h-3">
+                                <div className="bg-teal-500 h-3 rounded-full transition-all duration-500" style={{ width: `${progress}%` }}></div>
+                            </div>
+                        </div>
+                        <div className="bg-amber-100 text-amber-600 font-black px-4 py-2 rounded-xl text-xl border-2 border-amber-200">
+                            <i className="fa-solid fa-star mr-1"></i> {score} 分
+                        </div>
+                    </div>
+
+                    {/* 題目區域 */}
+                    <div className="flex-1 flex flex-col items-center justify-center p-6 md:p-12 overflow-y-auto">
+                        <div className="w-full max-w-3xl animate-fade-in flex flex-col items-center">
+                            
+                            {/* 難度與測試徽章 */}
+                            <div className="flex gap-2 mb-6">
+                                <div className="bg-orange-100 text-orange-700 font-bold px-4 py-2 rounded-full text-md border border-orange-200 shadow-sm">
+                                    難度 {currentIndex < 3 ? '1' : (currentIndex < 7 ? '2' : '3')}
+                                </div>
+                                <div className="bg-indigo-100 text-indigo-700 font-bold px-4 py-2 rounded-full text-md border border-indigo-200 shadow-sm">
+                                    測試：被 {q.div} 整除
+                                </div>
+                            </div>
+
+                            <h2 className="text-3xl md:text-4xl font-black text-center text-gray-800 mb-10 leading-tight">
+                                {q.text}
+                            </h2>
+
+                            {/* 選項按鈕區域 - 使用 unique key={`${currentIndex}-${i}`} 與 active 屬性，防範 iPad 殘留 */}
+                            <div className={`w-full grid gap-4 md:gap-6 mb-6 ${q.options.length === 2 ? 'grid-cols-2' : 'grid-cols-1 md:grid-cols-2'}`}>
+                                {q.options.map((opt, i) => (
+                                    <button
+                                        key={`${currentIndex}-${i}`}
+                                        onClick={() => handleOptionClick(opt)}
+                                        className="bg-white border-4 border-gray-200 active:border-teal-400 active:bg-teal-50 text-gray-800 font-bold py-6 px-6 rounded-3xl text-2xl md:text-3xl shadow-sm transform transition active:scale-95 flex items-center justify-center"
+                                    >
+                                        {opt}
+                                    </button>
+                                ))}
+                            </div>
+
+                            {/* 棄權按鈕 */}
+                            <button 
+                                onClick={handleSkip}
+                                className="mt-4 bg-gray-200 active:bg-gray-300 text-gray-700 font-bold py-4 px-8 rounded-2xl text-xl transition active:scale-95"
+                            >
+                                <i className="fa-solid fa-forward mr-2"></i> 棄權 (不扣分)
+                            </button>
+                        </div>
+                    </div>
+
+                    {/* 回饋覆蓋層 */}
+                    {showFeedback && (
+                        <FeedbackModal 
+                            answerState={lastAnswerState} 
+                            correctAnswer={q.correctAnswer}
+                            rule={q.rule}
+                            onNext={handleNext}
+                        />
+                    )}
+                </div>
+            );
+        };
+
+        const EndScreen = ({ score, totalQuestions, onRestart }) => {
+            const maxScore = totalQuestions * 20; // 每題 20 分
+            let message = "";
+            let icon = "";
+            let color = "";
+            
+            if (score === maxScore) {
+                message = "完美！你已完全掌握 3、6 和 9 的整除性！";
+                icon = "fa-trophy";
+                color = "text-yellow-500";
+            } else if (score >= maxScore * 0.7) {
+                message = "做得好！基礎非常紮實！";
+                icon = "fa-medal";
+                color = "text-blue-500";
+            } else if (score >= 0) {
+                message = "繼續努力，多溫習規則喔！";
+                icon = "fa-book";
+                color = "text-teal-500";
+            } else {
+                message = "不要灰心，再試一次吧！";
+                icon = "fa-face-smile-beam";
+                color = "text-orange-500";
+            }
+
+            return (
+                <div className="flex flex-col items-center justify-center h-full space-y-8 px-6 text-center bg-gray-50 animate-fade-in">
+                    <div className="bg-white p-10 rounded-3xl shadow-xl border-4 border-gray-100 max-w-lg w-full">
+                        <i className={`fa-solid ${icon} ${color} text-7xl mb-6`}></i>
+                        <h2 className="text-4xl font-black text-gray-800 mb-2">完成挑戰！</h2>
+                        <p className="text-xl text-gray-500 font-bold mb-8">{message}</p>
+                        
+                        <div className="bg-gray-100 rounded-2xl p-6 mb-8">
+                            <p className="text-lg text-gray-600 font-bold mb-2">你的總分</p>
+                            <p className={`text-6xl font-black ${score < 0 ? 'text-red-500' : 'text-teal-600'}`}>
+                                {score} <span className="text-3xl text-gray-400">/ {maxScore}</span>
+                            </p>
+                        </div>
+
+                        <button 
+                            onClick={onRestart}
+                            className="w-full bg-teal-500 active:bg-teal-600 text-white font-bold py-5 px-8 rounded-2xl text-2xl shadow-lg transform transition active:scale-95"
+                        >
+                            回到開始頁面 <i className="fa-solid fa-house ml-2"></i>
+                        </button>
+                    </div>
+                </div>
+            );
+        };
+
+        const App = () => {
+            const [gameState, setGameState] = useState('start'); // 'start', 'playing', 'end'
+            const [questions, setQuestions] = useState([]);
+            const [finalScore, setFinalScore] = useState(0);
+
+            const startGame = () => {
+                setQuestions(generateQuestions()); // 每次生成 10 題
+                setGameState('playing');
+            };
+
+            const endGame = (score) => {
+                setFinalScore(score);
+                setGameState('end');
+            };
+
+            const restartGame = () => {
+                setGameState('start');
+            };
+
+            return (
+                <div className="w-full h-full bg-teal-50/50 relative overflow-hidden">
+                    {gameState === 'start' && <StartScreen onStart={startGame} />}
+                    {gameState === 'playing' && <GameScreen questions={questions} onEndGame={endGame} />}
+                    {gameState === 'end' && <EndScreen score={finalScore} totalQuestions={10} onRestart={restartGame} />}
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
